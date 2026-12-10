@@ -238,7 +238,7 @@
 
       <div class="ocr-banner">
         <div style="font-size:12px; color:var(--muted); line-height:1.4;">
-          日付・項目・金額を自動入力
+          レシートを撮ると日付・項目・金額を自動入力（写真は保存されません）
         </div>
         <input type="file" id="receiptFileInput" accept="image/*" style="display:none;" onchange="onReceiptFileChange(event)" />
         <button type="button" class="ocr-btn" onclick="document.getElementById('receiptFileInput').click()">
@@ -332,19 +332,53 @@
   <script>
     // ★ここにGASのWebアプリURL（.../exec）を貼り付けてください
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzzdy8Rnba95OISjBWbFH-pkQ8REU-u3-8GSR32RqnxtflFJ_UAPALU-GloVvAAVwpJ/exec';
+    const CACHE_PREFIX = 'warikan_cache_v1_';
+    const LAST_MONTH_KEY = 'warikan_last_month_v1';
 
     let selectedPayer = 'はる';
     let currentMonth = '';
     let availableMonths = [];
     let defaultTodayDate = '';
 
+    function readCache(monthKey) {
+      try {
+        const raw = localStorage.getItem(CACHE_PREFIX + monthKey);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function writeCache(data) {
+      if (!data || !data.month) return;
+      try {
+        localStorage.setItem(CACHE_PREFIX + data.month, JSON.stringify(data));
+        localStorage.setItem(LAST_MONTH_KEY, data.month);
+      } catch (_) {}
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+      const localToday = new Date().toISOString().slice(0, 10);
+      document.getElementById('dateInput').value = localToday;
+
+      let cachedInitial = null;
+      try {
+        const lastM = localStorage.getItem(LAST_MONTH_KEY);
+        if (lastM) cachedInitial = readCache(lastM);
+      } catch (_) {}
+
+      if (cachedInitial) {
+        renderData(cachedInitial, { keepStatus: true });
+        document.getElementById('statusMsg').textContent = '最新データを同期中...';
+      }
+
       callGet({ action: 'initial' })
         .then(data => {
           if (data.todayDate) {
             defaultTodayDate = data.todayDate;
             document.getElementById('dateInput').value = data.todayDate;
           }
+          writeCache(data);
           renderData(data);
         })
         .catch(showError);
@@ -456,9 +490,19 @@
 
     function onMonthChange() {
       const m = document.getElementById('monthSelect').value;
-      document.getElementById('statusMsg').textContent = '切り替え中...';
+      const cached = readCache(m);
+      if (cached) {
+        renderData(cached, { keepStatus: true });
+        document.getElementById('statusMsg').textContent = '表示中（最新データ更新中...）';
+      } else {
+        document.getElementById('statusMsg').textContent = '切り替え中...';
+      }
+
       callGet({ action: 'summary', month: m })
-        .then(renderData)
+        .then(data => {
+          writeCache(data);
+          renderData(data);
+        })
         .catch(showError);
     }
 
@@ -473,8 +517,9 @@
         isSettled: checked
       })
         .then(res => {
+          writeCache(res);
+          renderData(res, { keepStatus: true });
           document.getElementById('statusMsg').textContent = `返済ステータスを「${res.isSettled ? '完了' : '未完了'}」に保存しました。`;
-          renderData(res);
         })
         .catch(err => {
           document.getElementById('settledToggle').checked = !checked;
@@ -514,8 +559,9 @@
             document.getElementById('dateInput').value = defaultTodayDate;
           }
           btn.disabled = false;
+          writeCache(res);
+          renderData(res, { keepStatus: true });
           status.textContent = '追加しました。';
-          renderData(res);
         })
         .catch(err => {
           btn.disabled = false;
@@ -523,8 +569,10 @@
         });
     }
 
-    function renderData(data) {
-      document.getElementById('statusMsg').textContent = '';
+    function renderData(data, opts = {}) {
+      if (!opts.keepStatus) {
+        document.getElementById('statusMsg').textContent = '';
+      }
       currentMonth = data.month;
       availableMonths = data.months || [];
       const sel = document.getElementById('monthSelect');
