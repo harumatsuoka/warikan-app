@@ -492,9 +492,7 @@
       const cached = readCache(m);
       if (cached) {
         renderData(cached, { keepStatus: true });
-      } else {
-        document.getElementById('statusMsg').textContent = '切り替え中...';
-      }
+      } 
 
       callGet({ action: 'summary', month: m })
         .then(data => {
