@@ -369,7 +369,6 @@
 
       if (cachedInitial) {
         renderData(cachedInitial, { keepStatus: true });
-        document.getElementById('statusMsg').textContent = '最新データを同期中...';
       }
 
       callGet({ action: 'initial' })
@@ -493,7 +492,6 @@
       const cached = readCache(m);
       if (cached) {
         renderData(cached, { keepStatus: true });
-        document.getElementById('statusMsg').textContent = '表示中（最新データ更新中...）';
       } else {
         document.getElementById('statusMsg').textContent = '切り替え中...';
       }
