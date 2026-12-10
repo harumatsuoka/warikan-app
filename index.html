@@ -524,6 +524,7 @@
     }
 
     function renderData(data) {
+      document.getElementById('statusMsg').textContent = '';
       currentMonth = data.month;
       availableMonths = data.months || [];
       const sel = document.getElementById('monthSelect');
